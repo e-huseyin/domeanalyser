@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTI Dome — 3D Light Position Visualiser & Analyser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f4f4f2;--surface:#ffffff;--surface2:#ebebea;--border:#b8b8b4;--border2:#888884;
+  --text:#1a1a18;--muted:#888884;
+  --t1:#1a1a18;--t2:#3a3a38;--t3:#5e5e5c;--t4:#848480;--t5:#aaaaA6;--t6:#ccccC8;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:'DM Sans',sans-serif;color:var(--text);}
+#root{
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  grid-template-columns:190px 1fr 320px;
+  height:100vh;
+  overflow:hidden;
+  background:var(--bg);
+}
+
+/* TOP BAR */
+.topbar{
+  grid-column:1/-1;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface);
+}
+.logo-title{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;letter-spacing:0.08em;color:var(--text);text-transform:uppercase;}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:3px;font-weight:300;}
+.meta-chips{display:flex;gap:6px;flex-shrink:0;}
+.chip{font-family:'DM Mono',monospace;font-size:9px;padding:4px 8px;border:1px solid var(--border2);border-radius:0;color:var(--muted);letter-spacing:0.06em;}
+
+/* SIDEBARS */
+.sidebar{
+  background:var(--surface);
+  padding:16px 14px;
+  display:flex;flex-direction:column;gap:14px;
+  overflow:hidden;
+}
+.sidebar-left { grid-row:2;grid-column:1; border-right:1px solid var(--border); }
+.sidebar-right { grid-row:2;grid-column:3; border-left:1px solid var(--border); overflow-x:hidden; overflow-y:auto; min-width:0; }
+.sidebar-right::-webkit-scrollbar { width:4px; }
+.sidebar-right::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+.sb-label{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.15em;color:var(--text);text-transform:uppercase;margin-bottom:8px;font-weight:500;}
+.sb-section{display:flex;flex-direction:column;gap:1px; flex-shrink: 0;}
+.tier-btn{
+  display:flex;align-items:center;gap:7px;
+  padding:6px 8px;border-radius:0;
+  border:1px solid transparent;cursor:pointer;
+  font-size:12px;font-family:'DM Sans',sans-serif;
+  color:var(--muted);background:transparent;
+  transition:all 0.12s;width:100%;text-align:left;
+}
+.tier-btn:hover{background:var(--surface2);color:var(--text);}
+.tier-btn.active{background:var(--surface2);border-color:var(--border);color:var(--text);}
+.tier-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;border:1.5px solid currentColor;opacity:0.6;}
+.tier-btn.active .tier-dot{opacity:1;background:currentColor;}
+.tier-info{display:flex;flex-direction:column;flex:1;}
+.tier-name{font-size:12px;font-weight:500;}
+.tier-deg{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:1px;}
+.div-line{height:1px;background:var(--border);margin:4px 0;flex-shrink: 0;}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:4px 2px;}
+.toggle-label{font-size:12px;color:var(--muted);}
+.switch{width:30px;height:17px;background:var(--border2);border-radius:9px;cursor:pointer;position:relative;transition:background 0.18s;flex-shrink:0;}
+.switch.on{background:var(--text);}
+.switch::after{content:'';position:absolute;width:11px;height:11px;background:#fff;border-radius:50%;top:3px;left:3px;transition:left 0.18s;box-shadow:0 1px 2px rgba(0,0,0,0.15);}
+.switch.on::after{left:16px;}
+.reset-btn{
+  padding:8px 10px;background:transparent;
+  border:1px solid var(--border2);border-radius:5px;
+  color:var(--muted);font-size:10px;
+  font-family:'DM Mono',monospace;cursor:pointer;
+  letter-spacing:0.08em;transition:all 0.12s;
+  width:100%;text-align:center;
+}
+.reset-btn:hover{border-color:var(--text);color:var(--text);}
+
+/* CANVAS & FILE TABS */
+.canvas-area{grid-row:2;grid-column:2;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#ffffff;}
+.file-tabs {
+  display: flex; gap: 8px; padding: 10px 14px; background: var(--bg);
+  border-bottom: 1px solid var(--border); flex-wrap: wrap; min-height: 45px; align-items: center;
+}
+.file-chip {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 10px; border: 1px solid var(--border2); border-radius: 0;
+  font-family: 'DM Mono', monospace; font-size: 10px; cursor: pointer;
+  background: var(--surface); color: var(--muted); transition: all 0.2s;
+}
+.file-chip:hover { border-color: var(--muted); }
+.file-chip.active {
+  background: var(--text); color: #fff; border-color: var(--text);
+}
+.file-chip-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 0;
+  background: rgba(0,0,0,0.08); color: inherit; font-size: 9px; font-weight: bold;
+  transition: all 0.2s; margin-right: -4px;
+}
+.file-chip.active .file-chip-close { background: rgba(255,255,255,0.2); }
+.file-chip-close:hover { background: #e74c3c; color: #fff; }
+
+.canvas-wrap{flex:1;position:relative;cursor:grab;min-height:0;}
+.canvas-wrap:active{cursor:grabbing;}
+#cv{width:100%;height:100%;display:block;}
+#tip{
+  position:absolute;background:var(--surface);
+  border:1px solid var(--border2);border-radius:8px;
+  padding:10px 13px;font-size:10px;
+  pointer-events:none;display:none;z-index:10;
+  color:var(--text);line-height:1.9;
+  font-family:'DM Mono',monospace;
+  box-shadow:0 2px 14px rgba(0,0,0,0.07);
+  white-space: nowrap;
+}
+#tip strong{font-size:11px;display:block;margin-bottom:3px;}
+.canvas-hint{
+  position:absolute;bottom:10px;right:14px;
+  font-family:'DM Mono',monospace;font-size:8px;
+  color:#bbb;letter-spacing:0.08em;
+  display:flex;gap:10px;
+}
+
+/* STAT BAR */
+.statbar{
+  grid-row:3;grid-column:1/-1;
+  display:grid;grid-template-columns:repeat(6,1fr);
+  border-top:1px solid var(--border);
+  background:var(--surface);
+}
+.stat-cell{padding:9px 14px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:3px;}
+.stat-cell:last-child{border-right:none;}
+.stat-tier{display:flex;align-items:center;gap:5px;font-family:'DM Mono',monospace;font-size:8px;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;}
+.stat-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.stat-val{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:var(--text);}
+.stat-cell.inactive{opacity:0.22;}
+
+/* DRAG DROP & RIGHT SIDEBAR TABLES */
+#drop-zone {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background: rgba(26,26,24,0.85); color: #fff;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9999; backdrop-filter: blur(5px);
+}
+.dz-title { font-family:'DM Mono',monospace; font-size:24px; font-weight:500; margin-bottom:8px;}
+.dz-sub { font-size:13px; color:var(--muted); }
+
+.data-table { width:100%; table-layout:fixed; border-collapse:collapse; font-family:'DM Mono',monospace; font-size:10px; margin-bottom:12px;}
+.data-table th, .data-table td { padding:5px; border:1px solid var(--border2); text-align:left; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.data-table th { background:var(--surface2); color:var(--t3); font-weight:500;}
+.data-table tr:nth-child(even) td { background: #fafaf9; }
+.scroll-area { flex: 1; overflow-y: auto; padding-right: 10px; margin-right: -10px; min-width:0;}
+#analysis-report, #sp-sidebar { min-width:0; overflow-x:hidden; width:100%; }
+.scroll-area::-webkit-scrollbar { width: 4px; }
+.scroll-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ── Sphere Scale mode ─────────────────────────────────────────── */
+#sp-canvas-area{
+  position:absolute;inset:0;display:none;
+  background:var(--surface2);cursor:crosshair;
+}
+#sp-canvas-area canvas{display:block;transform-origin:0 0;image-rendering:pixelated;}
+#sp-labels{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+.sp-marker{position:absolute;width:0;height:0;pointer-events:none;z-index:20;}
+.sp-marker-a{border-top:8px solid transparent;border-bottom:8px solid transparent;border-right:13px solid rgba(255,255,255,0.95);filter:drop-shadow(0 0 2px rgba(0,0,0,0.55));}
+.sp-marker-b{border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:13px solid rgba(255,255,255,0.95);filter:drop-shadow(0 0 2px rgba(0,0,0,0.55));}
+#sp-sidebar{display:none;flex-direction:column;gap:10px;}
+#sp-sidebar input[type=file]{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);width:100%;cursor:pointer;}
+#sp-sidebar input[type=number]{
+  font-family:'DM Mono',monospace;font-size:12px;
+  width:100%;padding:5px 8px;
+  border:1px solid var(--border2);border-radius:3px;
+  background:var(--surface);color:var(--text);outline:none;
+}
+#sp-sidebar input[type=number]:focus{border-color:var(--text);}
+.sp-mode-btn{
+  font-family:'DM Mono',monospace;font-size:10px;
+  padding:4px 8px;border:1px solid var(--border2);border-radius:3px;
+  color:var(--muted);background:transparent;cursor:pointer;
+  letter-spacing:0.06em;transition:all 0.12s;
+}
+.sp-mode-btn:hover{color:var(--text);border-color:var(--text);}
+.sp-mode-btn.active{background:var(--text);color:#fff;border-color:var(--text);}
+
+/* ── Heatmap ────────────────────────────────────────────────────── */
+#hm-cv{position:absolute;inset:0;display:none;width:100%;height:100%;}
+.hm-btn{flex:1;padding:5px 4px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.08em;border:1px solid var(--border2);border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;transition:all 0.12s;text-align:center;}
+.hm-btn:hover{border-color:var(--text);color:var(--text);}
+.hm-btn.active{background:var(--text);color:#fff;border-color:var(--text);}
+
+/* ── 3D Plane Viewer ────────────────────────────────────────────── */
+#plane-view-wrap{position:absolute;inset:0;display:none;background:var(--bg);}
+#plane-view-wrap canvas{display:block;}
+.plane-hint{position:absolute;bottom:10px;right:14px;font-family:'DM Mono',monospace;font-size:8px;color:rgba(255,255,255,0.35);letter-spacing:0.08em;display:flex;gap:10px;}
+</style>
+</head>
+<body>
+<div id="drop-zone">
+  <div class="dz-title">DROP ZONE</div>
+  <div class="dz-sub">Drop .lp, .dome, .obj, info.json or normal map (.jpg, .png) here</div>
+</div>
+
+<div id="root">
+  <div class="topbar">
+    <div>
+      <div class="logo-title">RTI Dome &mdash; 3D Light Position Visualiser</div>
+      <div class="logo-sub">48-LED custom dome visualiser with multi-file analysis by Hüseyin Erdoğan</div>
+    </div>
+    <div class="meta-chips">
+      <div class="chip">&#216;&thinsp;460&thinsp;mm</div>
+      <div class="chip">6&thinsp;tiers</div>
+      <div class="chip">48&thinsp;LEDs</div>
+    </div>
+  </div>
+
+  <div class="sidebar sidebar-left">
+    <div class="sb-section">
+      <div class="sb-label" style="margin-bottom: 4px;">Tiers</div>
+      <button class="tier-btn active" data-tier="0" onclick="setTier(0,this)">
+        <div class="tier-info"><span class="tier-name">All tiers</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="1" onclick="setTier(1,this)" style="color:var(--t1)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 1</span><span class="tier-deg" id="tier-deg-1">~59&deg;&thinsp;&middot;&thinsp;227&thinsp;mm</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="2" onclick="setTier(2,this)" style="color:var(--t2)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 2</span><span class="tier-deg" id="tier-deg-2">~49&deg;&thinsp;&middot;&thinsp;203&thinsp;mm</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="3" onclick="setTier(3,this)" style="color:var(--t3)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 3</span><span class="tier-deg" id="tier-deg-3">~39&deg;&thinsp;&middot;&thinsp;173&thinsp;mm</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="4" onclick="setTier(4,this)" style="color:var(--t4)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 4</span><span class="tier-deg" id="tier-deg-4">~28&deg;&thinsp;&middot;&thinsp;139&thinsp;mm</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="5" onclick="setTier(5,this)" style="color:var(--t5)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 5</span><span class="tier-deg" id="tier-deg-5">~18&deg;&thinsp;&middot;&thinsp;100&thinsp;mm</span></div>
+      </button>
+      <button class="tier-btn active" data-tier="6" onclick="setTier(6,this)" style="color:var(--t6)">
+        <span class="tier-dot"></span>
+        <div class="tier-info"><span class="tier-name">Tier 6</span><span class="tier-deg" id="tier-deg-6">~8&deg;&thinsp;&middot;&thinsp;60&thinsp;mm</span></div>
+      </button>
+    </div>
+
+    <div class="div-line"></div>
+
+    <div class="sb-section">
+      <div class="sb-label" style="margin-bottom: 4px;">Display</div>
+      <div class="toggle-row"><span class="toggle-label">Shell</span><div class="switch on" id="swS" onclick="togOpt('S',this)"></div></div>
+      <div class="toggle-row"><span class="toggle-label">Ground plane</span><div class="switch on" id="swG" onclick="togOpt('G',this)"></div></div>
+      <div class="toggle-row"><span class="toggle-label">Ray lines</span><div class="switch on" id="swR" onclick="togOpt('R',this)"></div></div>
+      <div class="toggle-row"><span class="toggle-label">Focal point</span><div class="switch on" id="swF" onclick="togOpt('F',this)"></div></div>
+      <div class="toggle-row"><span class="toggle-label">Height labels</span><div class="switch on" id="swH" onclick="togOpt('H',this)"></div></div>
+      <div class="toggle-row"><span class="toggle-label">Surface map</span><div class="switch on" id="swN" onclick="togOpt('N',this)"></div></div>
+      <div class="toggle-row" id="row3d" style="display:none;"><span class="toggle-label">3D Plane</span><div class="switch" id="sw3d" onclick="toggle3dPlane(this)"></div></div>
+    </div>
+
+    <div id="hm-section" style="display:none;">
+      <div class="div-line"></div>
+      <div class="sb-section">
+        <div class="sb-label" style="margin-bottom:4px;">Heatmap</div>
+        <div style="display:flex;gap:4px;">
+          <button class="hm-btn" id="hm-btn-inc"    onclick="setHeatmap('INC')">INC</button>
+          <button class="hm-btn" id="hm-btn-flat"   onclick="setHeatmap('FLAT')">FLAT</button>
+          <button class="hm-btn" id="hm-btn-curl"   onclick="setHeatmap('CURL')">CURL</button>
+          <button class="hm-btn" id="hm-btn-height" onclick="setHeatmap('HEIGHT')">HEIGHT</button>
+        </div>
+        <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;margin-top:3px;" id="hm-legend"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto;">
+      <button class="reset-btn" onclick="resetView()">RESET VIEW</button>
+    </div>
+  </div>
+
+  <div class="canvas-area">
+    <div class="file-tabs" id="file-tabs">
+      <!-- File chips rendered here -->
+    </div>
+    <div class="canvas-wrap" id="cwrap">
+      <canvas id="cv"></canvas>
+      <div id="tip"></div>
+      <div class="canvas-hint"><span>drag to rotate</span><span>scroll to zoom</span></div>
+      <div id="sp-canvas-area">
+        <canvas id="sp-cv"></canvas>
+        <div id="sp-labels"></div>
+        <div class="canvas-hint"><span>click+drag diameter</span><span>right-drag pan</span><span>scroll zoom</span></div>
+      </div>
+      <canvas id="hm-cv"></canvas>
+      <div id="plane-view-wrap">
+        <div class="plane-hint"><span>drag to orbit</span><span>scroll to zoom</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar sidebar-right">
+    <div id="analysis-report">
+      <!-- Dynamic analysis report rendered here -->
+    </div>
+    <div id="sp-sidebar">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;">
+        <div class="sb-label" style="margin-bottom:0;">Sphere Scale</div>
+        <button class="sp-mode-btn" onclick="exitSphereMode()">&#8592; LP MODE</button>
+      </div>
+      <div class="sb-section">
+        <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.7;margin-bottom:2px;">Load a photograph of the calibration sphere to derive image width in mm.</div>
+        <input type="file" id="sp-img-input" accept="image/*">
+        <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:2px;">Resolution: <span id="sp-res">—</span></div>
+      </div>
+      <div class="div-line"></div>
+      <div class="sb-section">
+        <div class="sb-label" style="margin-bottom:4px;">Sphere diameter (mm)</div>
+        <input type="number" id="sp-ref-dist" value="40" step="0.1" min="0.1">
+        <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.7;margin-top:2px;">Known real-world diameter of the calibration sphere.</div>
+      </div>
+      <div class="div-line"></div>
+      <div id="sp-results" style="display:none;flex-direction:column;gap:8px;">
+        <div class="sb-label">Result</div>
+        <table class="data-table">
+          <tr><th>Pixel diameter</th><td id="sp-px-dist">—</td></tr>
+          <tr><th>Image width</th><td id="sp-img-w" style="font-weight:500;">—</td></tr>
+          <tr><th>Image height</th><td id="sp-img-h">—</td></tr>
+        </table>
+        <button class="sp-mode-btn" onclick="spResetPoints()" style="width:100%;text-align:center;">RESET MARKERS</button>
+      </div>
+      <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border);font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.9;">
+        1 · Load image<br>
+        2 · Click + drag sphere diameter<br>
+        3 · Read image width in mm<br>
+        <span style="opacity:0.6;">Right-drag to pan · Scroll to zoom</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="statbar" id="statbar"></div>
+</div>
+
+<script>
+
+const R=230,OFF=30;
+const COLS=['#1a1a18','#3a3a38','#5e5e5c','#848480','#aaaaA6','#ccccC8'];
+const TLBLS=['Tier 1','Tier 2','Tier 3','Tier 4','Tier 5','Tier 6'];
+
+// Global State
+let datasets = [];
+const defaultRemoved = true;
+let activeReportId = null;
+
+// Heatmap state
+let hmMode = null, _hmCanvas = null, _hmCurrentNMId = null;
+// 3D Plane state
+let _3dRenderer = null, _3dScene = null, _3dCamera = null, _3dControls = null, _3dAnimId = null, _3dCurrentNMId = null;
+
+function generatePoints(rawArr) {
+  if(rawArr.length === 0) return [];
+  const sampleNorm = Math.hypot(rawArr[0].x, rawArr[0].y, rawArr[0].z);
+  const isUnit = sampleNorm < 10; // unit vectors have norm ~1, mm coords have norm ~200+
+  
+  return rawArr.map((p,i)=>{
+    const tier = Math.min(6, Math.floor(i/8)+1);
+    if(isUnit) {
+      return {
+        img: p.img, x: p.x, y: p.y, z: p.z,
+        tier: tier, 
+        px: p.x*R, py: p.y*R, pz: p.z*R,
+        elev: +(Math.asin(Math.max(-1,Math.min(1,p.z)))*180/Math.PI).toFixed(1),
+        hBase: +(R*p.z).toFixed(1), hGnd: +(R*p.z+OFF).toFixed(1)
+      };
+    } else {
+      // mm-scale coordinates (e.g. info.json)
+      const norm = Math.hypot(p.x, p.y, p.z);
+      const nz = norm > 0 ? p.z/norm : 0;
+      return {
+        img: p.img, x: p.x, y: p.y, z: p.z,
+        tier: tier, 
+        px: p.x, py: p.y, pz: p.z,
+        elev: +(Math.asin(Math.max(-1,Math.min(1,nz)))*180/Math.PI).toFixed(1),
+        hBase: +(p.z).toFixed(1), hGnd: +(p.z+OFF).toFixed(1)
+      };
+    }
+  });
+}
+
+function calculateNormStats(rawArr) {
+  const norms = rawArr.map(p => Math.hypot(p.x, p.y, p.z));
+  const minNorm = Math.min(...norms);
+  const maxNorm = Math.max(...norms);
+  const meanNorm = norms.reduce((a,b)=>a+b,0) / norms.length;
+  const isUnit = rawArr.length > 0 && norms[0] < 10;
+  const targetNorm = isUnit ? 1.0 : meanNorm;
+  const maxDev = Math.max(...norms.map(n => Math.abs(n - targetNorm)));
+  return { minNorm, maxNorm, meanNorm, maxDev, norms, isUnit, targetNorm };
+}
+
+const canvas=document.getElementById('cv');
+const ctx=canvas.getContext('2d');
+const tip=document.getElementById('tip');
+const cwrap=document.getElementById('cwrap');
+const DEF={az:0.42,el:0.50,zoom:2};
+let rotAz=DEF.az,rotEl=DEF.el,zoom=DEF.zoom;
+let drag=false,lmx=0,lmy=0;
+let visT=new Set([0,1,2,3,4,5,6]);
+let opts={S:true,G:true,R:true,F:true,H:true,N:true};
+
+// --- Parsers ---
+function parseLP(text) {
+  const lines = text.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+  const rawPts = [];
+  for(let line of lines) {
+    const parts = line.split(/\s+/);
+    if(parts.length >= 3) {
+      let x, y, z, img;
+      if(isNaN(parseFloat(parts[0]))) {
+        img = parts[0]; x = parseFloat(parts[1]); y = parseFloat(parts[2]); z = parseFloat(parts[3]);
+      } else {
+        img = `L_${String(rawPts.length+1).padStart(2,'0')}`;
+        x = parseFloat(parts[0]); y = parseFloat(parts[1]); z = parseFloat(parts[2]);
+      }
+      if(!isNaN(x) && !isNaN(y) && !isNaN(z)) rawPts.push({img, x, y, z});
+    }
+  }
+  return rawPts;
+}
+
+function parseOBJ(text) {
+  const lines = text.split('\n').map(l=>l.trim());
+  const rawPts = [];
+  for(let line of lines) {
+    if(line.startsWith('v ')) {
+      const parts = line.split(/\s+/);
+      const x = parseFloat(parts[1]), y = parseFloat(parts[2]), z = parseFloat(parts[3]);
+      if(!isNaN(x) && !isNaN(y) && !isNaN(z)) rawPts.push({img: `V_${String(rawPts.length+1).padStart(2,'0')}`, x, y, z});
+    }
+  }
+  return rawPts;
+}
+
+function parseDome(text) {
+  const data = JSON.parse(text);
+  const rawPts = [];
+  if(data.directions) {
+    data.directions.forEach((d, i) => {
+       rawPts.push({img: `D_${String(i+1).padStart(2,'0')}`, x: d.x, y: d.y, z: d.z});
+    });
+  }
+  return rawPts;
+}
+
+function parseInfoJSON(text) {
+  const data = JSON.parse(text);
+  const rawPts = [];
+  const meta = {};
+
+  if(data.lights && Array.isArray(data.lights)) {
+    const lights = data.lights;
+    for(let i = 0; i < lights.length; i += 3) {
+      const x = lights[i], y = lights[i+1], z = lights[i+2];
+      if(!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+        const idx = Math.floor(i/3) + 1;
+        rawPts.push({img: `L_${String(idx).padStart(2,'0')}`, x, y, z});
+      }
+    }
+  }
+
+  if(data.materials && data.materials.length > 0) {
+    const mat = data.materials[0];
+    const scale = mat.scale || [];
+    const bias  = mat.bias  || [];
+    if(scale.length > 0) meta.scaleAvg    = scale.reduce((a,b)=>a+b, 0) / scale.length;
+    if(bias.length  > 0) meta.biasAvg     = bias.reduce((a,b)=>a+Math.abs(b), 0) / bias.length;
+    meta.scalePlanes = scale.length;
+  }
+  if(data.nplanes       !== undefined) meta.nplanes       = data.nplanes;
+  if(data.pixelSizeInMM !== undefined) meta.pixelSizeInMM = data.pixelSizeInMM;
+  if(data.colorprofile  !== undefined) meta.colorprofile  = data.colorprofile;
+
+  return { rawPts, meta };
+}
+
+// --- File Drop Handling ---
+const dropZone = document.getElementById('drop-zone');
+window.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.display = 'flex'; });
+dropZone.addEventListener('dragleave', e => { e.preventDefault(); dropZone.style.display = 'none'; });
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.style.display = 'none';
+  if(e.dataTransfer.files.length > 0) {
+    Array.from(e.dataTransfer.files).forEach(file => {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const reader = new FileReader();
+      if(['jpg','jpeg','png'].includes(ext)) {
+        reader.onload = (event) => autoLoadImage(file.name, event.target.result);
+        reader.readAsDataURL(file);
+      } else {
+        reader.onload = (event) => handleNewFile(file.name, event.target.result);
+        reader.readAsText(file);
+      }
+    });
+  }
+});
+
+function handleNewFile(name, content) {
+  if(spMode) exitSphereMode();
+  let rawPts = [];
+  const ext = name.split('.').pop().toLowerCase();
+  
+  try {
+    let meta = null;
+    if(ext === 'lp') rawPts = parseLP(content);
+    else if(ext === 'obj') rawPts = parseOBJ(content);
+    else if(ext === 'dome') rawPts = parseDome(content);
+    else if(ext === 'json') { const r = parseInfoJSON(content); rawPts = r.rawPts; meta = r.meta; }
+    else return alert(name + ": Unsupported format.");
+
+    if(rawPts.length === 0) return alert(name + ": No valid data found.");
+
+    if(!defaultRemoved) {
+      datasets = [];
+      defaultRemoved = true;
+    }
+
+    const newId = 'ds_' + Date.now() + Math.floor(Math.random()*1000);
+    datasets.push({
+      id: newId,
+      name: name,
+      active: true,
+      pts: generatePoints(rawPts),
+      stats: calculateNormStats(rawPts),
+      meta: meta
+    });
+    
+    activeReportId = newId;
+    updateUI();
+  } catch (e) {
+    console.error(e);
+    alert(name + ": Error reading file.");
+  }
+}
+
+// --- Dynamic UI Updates ---
+function updateUI() {
+  renderFileTabs();
+  renderAnalysisReport();
+  updateStats();
+  draw();
+  // heatmap sync
+  const _nmHm = datasets.find(d => d.active && d.type === 'normalmap');
+  const _hmSec = document.getElementById('hm-section');
+  if (_hmSec) _hmSec.style.display = _nmHm ? 'block' : 'none';
+  if (!_nmHm && hmMode) {
+    hmMode = null; _hmCanvas = null; _hmCurrentNMId = null;
+    document.getElementById('hm-cv').style.display = 'none';
+    canvas.style.display = 'block';
+    _updateHmBtns(); _updateHmLegend();
+  } else if (_nmHm && hmMode && _nmHm.id !== _hmCurrentNMId) {
+    _renderHeatmap();
+  }
+
+  // 3D plane viewer sync
+  const _nm3d = datasets.find(d => d.active && d.type === 'normalmap');
+  const _r3d = document.getElementById('row3d');
+  const _s3d = document.getElementById('sw3d');
+  const _on3d = _s3d && _s3d.classList.contains('on');
+  if (!_nm3d) {
+    if (_r3d) _r3d.style.display = 'none';
+    if (_on3d) { _s3d.classList.remove('on'); _3dDestroy(); canvas.style.display = 'block'; }
+  } else {
+    if (_r3d) _r3d.style.display = 'flex';
+    if (_on3d && _nm3d.id !== _3dCurrentNMId) { _3dLoadAndInit(_nm3d.nmData.dataURL, _nm3d.id); }
+  }
+}
+
+function renderFileTabs() {
+  const container = document.getElementById('file-tabs');
+  if(datasets.length === 0) {
+    container.innerHTML = `<div style="font-size:10px; color:var(--muted); font-family:'DM Mono',monospace;">No active files. Drop files to visualize.</div>`;
+    return;
+  }
+  
+  container.innerHTML = datasets.map(ds => `
+    <div class="file-chip ${ds.active ? 'active' : ''}" onclick="toggleDataset('${ds.id}')" title="Click to toggle ON/OFF">
+      ${ds.type === 'normalmap' ? '<span style="font-family:\'DM Mono\',monospace;font-size:8px;opacity:0.65;letter-spacing:0.06em;">NM</span>' : ''}
+      <span>${ds.name}</span>
+      <span class="file-chip-close" onclick="removeDataset('${ds.id}', event)" title="Remove file">✕</span>
+    </div>
+  `).join('');
+}
+
+function toggleDataset(id) {
+  const ds = datasets.find(d => d.id === id);
+  if(ds) {
+    ds.active = !ds.active;
+    if (ds.active) {
+      activeReportId = id; // Focus report on newly activated dataset
+    } else {
+      if (activeReportId === id) {
+        const nextActive = datasets.find(d => d.active);
+        activeReportId = nextActive ? nextActive.id : null;
+      }
+    }
+    updateUI();
+  }
+}
+
+function removeDataset(id, e) {
+  e.stopPropagation();
+  datasets = datasets.filter(d => d.id !== id);
+  if (activeReportId === id) {
+    const nextActive = datasets.find(d => d.active);
+    activeReportId = nextActive ? nextActive.id : null;
+  }
+  updateUI();
+}
+
+// --- Normal Map Loading & Analysis ---
+function loadNormalMap(name, dataURL) {
+  const img = new Image();
+  img.onload = () => {
+    const maxDim = 1200;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const cw = Math.round(img.width * scale);
+    const ch = Math.round(img.height * scale);
+    const hc = document.createElement('canvas');
+    hc.width = cw; hc.height = ch;
+    const hctx = hc.getContext('2d');
+    hctx.drawImage(img, 0, 0, cw, ch);
+    const data = hctx.getImageData(0, 0, cw, ch).data;
+
+    const step = Math.max(1, Math.floor(Math.sqrt(cw * ch / 10000)));
+    const normals = [];
+    for(let y = 0; y < ch; y += step) {
+      for(let x = 0; x < cw; x += step) {
+        const i = (y * cw + x) * 4;
+        const r = data[i], g = data[i+1], b = data[i+2];
+        if(r < 5 && g < 5 && b < 5) continue; // skip black background
+        const nx = (r / 255) * 2 - 1;
+        const ny = (g / 255) * 2 - 1;
+        const nz = (b / 255) * 2 - 1;
+        normals.push({nx, ny, nz, u: x / cw, v: y / ch});
+      }
+    }
+
+    const newId = 'ds_' + Date.now() + Math.floor(Math.random()*1000);
+    datasets.push({
+      id: newId, name, type: 'normalmap', active: true,
+      pts: [], stats: null, meta: null,
+      nmData: { normals, width: img.width, height: img.height, dataURL },
+      nmStats: computeNMStats(normals)
+    });
+    activeReportId = newId;
+    updateUI();
+  };
+  img.src = dataURL;
+}
+
+function detectNormalMap(dataURL, cb) {
+  const img = new Image();
+  img.onload = () => {
+    const size = 128;
+    const hc = document.createElement('canvas');
+    hc.width = size; hc.height = size;
+    const hctx = hc.getContext('2d');
+    hctx.drawImage(img, 0, 0, size, size);
+    const data = hctx.getImageData(0, 0, size, size).data;
+    let blueDominant = 0, total = 0;
+    for(let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i+1], b = data[i+2];
+      if(r < 5 && g < 5 && b < 5) continue;
+      total++;
+      if(b > 128 && b > r && b > g) blueDominant++;
+    }
+    cb(total > 0 && blueDominant / total > 0.55);
+  };
+  img.onerror = () => cb(false);
+  img.src = dataURL;
+}
+
+function autoLoadImage(name, dataURL) {
+  detectNormalMap(dataURL, isNM => {
+    if(isNM) {
+      if(spMode) exitSphereMode();
+      loadNormalMap(name, dataURL);
+    } else {
+      window.loadSpherePhoto(name, dataURL);
+    }
+  });
+}
+
+function computeNMStats(normals) {
+  if(!normals.length) return {};
+  const n = normals.length;
+  let sx=0, sy=0, sz=0, smag=0, minNz=1, maxNz=-1, invalidCount=0;
+  let sinAziSum=0, cosAziSum=0;
+  let d0=0, d1=0, d2=0, d3=0;
+  const incls = new Float32Array(n);
+  normals.forEach((v, idx) => {
+    sx += v.nx; sy += v.ny; sz += v.nz;
+    smag += Math.hypot(v.nx, v.ny, v.nz);
+    if(v.nz < minNz) minNz = v.nz;
+    if(v.nz > maxNz) maxNz = v.nz;
+    if(v.nz < -0.05) invalidCount++;
+    const azi = Math.atan2(v.ny, v.nx);
+    sinAziSum += Math.sin(azi); cosAziSum += Math.cos(azi);
+    const incl = Math.acos(Math.max(-1, Math.min(1, v.nz))) * 180 / Math.PI;
+    incls[idx] = incl;
+    if(incl < 15) d0++; else if(incl < 30) d1++; else if(incl < 45) d2++; else d3++;
+  });
+  const meanNx=sx/n, meanNy=sy/n, meanNz=sz/n, meanMag=smag/n;
+  const meanAz  = Math.atan2(meanNy, meanNx) * 180 / Math.PI;
+  const meanIncl = Math.acos(Math.max(-1, Math.min(1, meanNz))) * 180 / Math.PI;
+  // Inclination std dev
+  let varSum = 0;
+  incls.forEach(v => { varSum += (v - meanIncl) ** 2; });
+  const stdIncl = Math.sqrt(varSum / n);
+  // Circular azimuth std dev (Mardia formula)
+  const Rbar = Math.hypot(sinAziSum / n, cosAziSum / n);
+  const stdAzi = Rbar < 1 ? Math.sqrt(-2 * Math.log(Math.max(1e-10, Rbar))) * 180 / Math.PI : 0;
+  // Angular RMSE: mean 3D angle from mean normal direction
+  const mLen = Math.hypot(meanNx, meanNy, meanNz);
+  let angRMSEsum = 0;
+  if (mLen > 0.01) {
+    const ux=meanNx/mLen, uy=meanNy/mLen, uz=meanNz/mLen;
+    normals.forEach(v => {
+      const mag = Math.hypot(v.nx, v.ny, v.nz);
+      if (mag < 0.01) return;
+      const dot = (v.nx*ux + v.ny*uy + v.nz*uz) / mag;
+      angRMSEsum += Math.acos(Math.max(-1, Math.min(1, dot))) ** 2;
+    });
+  }
+  const angularRMSE = Math.sqrt(angRMSEsum / n) * 180 / Math.PI;
+  return {
+    count: n, meanNx, meanNy, meanNz, meanMag, meanAz, meanIncl, minNz, maxNz,
+    stdIncl, stdAzi, angularRMSE, invalidCount, invalidRatio: invalidCount / n * 100,
+    inclDist: {
+      flat:     (d0/n*100).toFixed(1),
+      mild:     (d1/n*100).toFixed(1),
+      moderate: (d2/n*100).toFixed(1),
+      steep:    (d3/n*100).toFixed(1)
+    }
+  };
+}
+
+function drawHemisphere(ds) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if(!W || !H) return;
+  canvas.width = W*dpr; canvas.height = H*dpr;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const sc = Math.min(W, H) * 0.46 / (R + OFF);
+
+  // Ground plane — false-colour surface map or standard grid
+  if(opts.G) {
+    if(opts.N) {
+      // False-colour surface map: thermal by inclination, projected onto ground plane
+      const normals = ds.nmData.normals;
+      const step = Math.max(1, Math.floor(normals.length / 6000));
+      const surfPts = [];
+      for(let i = 0; i < normals.length; i += step) {
+        const v = normals[i];
+        const wx = (v.u - 0.5) * 2 * R * 0.88;
+        const wy = (v.v - 0.5) * 2 * R * 0.88;
+        const pp = proj(wx, wy, -OFF, W, H, sc);
+        const t  = Math.acos(Math.max(-1, Math.min(1, v.nz))) / (Math.PI / 2);
+        surfPts.push({pp, t});
+      }
+      surfPts.sort((a, b) => a.pp.depth - b.pp.depth);
+      surfPts.forEach(({pp, t}) => {
+        ctx.beginPath(); ctx.arc(pp.sx, pp.sy, 2.2, 0, Math.PI*2);
+        ctx.fillStyle = thermalColor(t, 0.82); ctx.fill();
+      });
+      // Ground label
+      const gl = proj(R+18, 0, -OFF, W, H, sc);
+      ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.font = '8px DM Mono,monospace';
+      ctx.fillText('SURFACE', gl.sx+4, gl.sy+3);
+    } else {
+      for(let r=70; r<=R+5; r+=70) arc(-OFF, r, W, H, sc, 'rgba(0,0,0,0.05)', 0.7);
+      for(let a=0; a<360; a+=45) {
+        ctx.beginPath();
+        const p0=proj(0,0,-OFF,W,H,sc), p1=proj((R+5)*Math.cos(a*Math.PI/180),(R+5)*Math.sin(a*Math.PI/180),-OFF,W,H,sc);
+        ctx.moveTo(p0.sx,p0.sy); ctx.lineTo(p1.sx,p1.sy);
+        ctx.strokeStyle='rgba(0,0,0,0.04)'; ctx.lineWidth=0.6; ctx.stroke();
+      }
+      const gl=proj(R+18,0,-OFF,W,H,sc);
+      ctx.fillStyle='rgba(0,0,0,0.20)'; ctx.font='8px DM Mono,monospace';
+      ctx.fillText('GROUND', gl.sx+4, gl.sy+3);
+    }
+  }
+  if(opts.S) {
+    for(let lat=10; lat<=80; lat+=10) arc(Math.sin(lat*Math.PI/180)*R, Math.cos(lat*Math.PI/180)*R, W, H, sc, 'rgba(0,0,0,0.06)', 0.7);
+    for(let lon=0; lon<360; lon+=20) {
+      ctx.beginPath(); ctx.strokeStyle='rgba(0,0,0,0.05)'; ctx.lineWidth=0.7; let f=true;
+      for(let lat=0; lat<=90; lat+=4) {
+        const rr=Math.cos(lat*Math.PI/180)*R, zz=Math.sin(lat*Math.PI/180)*R;
+        const p=proj(rr*Math.cos(lon*Math.PI/180), rr*Math.sin(lon*Math.PI/180), zz, W, H, sc);
+        f ? ctx.moveTo(p.sx,p.sy) : ctx.lineTo(p.sx,p.sy); f=false;
+      } ctx.stroke();
+    }
+    arc(0, R, W, H, sc, 'rgba(0,0,0,0.18)', 1.2);
+    arc(-OFF, R, W, H, sc, 'rgba(0,0,0,0.09)', 0.8);
+  }
+  if(opts.F) {
+    const fp=proj(0,0,0,W,H,sc);
+    ctx.beginPath(); ctx.arc(fp.sx,fp.sy,4,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,0.72)'; ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.40)'; ctx.font='8px DM Mono,monospace';
+    ctx.fillText('V = 30 MM', fp.sx+12, fp.sy+3);
+  }
+
+  // Subsample normals for performance (max ~4000 points)
+  const normals = ds.nmData.normals;
+  const step = Math.max(1, Math.floor(normals.length / 4000));
+  const pts3d = [];
+  for(let i = 0; i < normals.length; i += step) {
+    const v = normals[i];
+    if(v.nz < -0.05) continue; // skip invalid back-facing normals
+    const pp = proj(v.nx * R, v.ny * R, v.nz * R, W, H, sc);
+    const incl = Math.acos(Math.max(-1, Math.min(1, v.nz))); // 0=flat, π/2=steep
+    pts3d.push({pp, incl});
+  }
+
+  // Depth sort — back to front
+  pts3d.sort((a, b) => a.pp.depth - b.pp.depth);
+
+  // Density overlay — soft accumulation to reveal concentration
+  if (pts3d.length > 30) {
+    ctx.save();
+    ctx.filter = 'blur(9px)';
+    ctx.globalAlpha = 0.07;
+    pts3d.forEach(({pp}) => {
+      ctx.beginPath();
+      ctx.arc(pp.sx, pp.sy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#7a3b0e';
+      ctx.fill();
+    });
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // Ray lines from focal point (opts.R)
+  if(opts.R) {
+    const fp = proj(0, 0, 0, W, H, sc);
+    pts3d.forEach(({pp}) => {
+      ctx.beginPath(); ctx.moveTo(fp.sx, fp.sy); ctx.lineTo(pp.sx, pp.sy);
+      ctx.strokeStyle = 'rgba(0,0,0,0.015)'; ctx.lineWidth = 0.5; ctx.stroke();
+    });
+  }
+
+  // Draw normal points — thermal colour by inclination
+  const HALF_PI = Math.PI / 2;
+  pts3d.forEach(({pp, incl}) => {
+    const t = incl / HALF_PI;
+    ctx.beginPath(); ctx.arc(pp.sx, pp.sy, 1.8, 0, Math.PI*2);
+    ctx.fillStyle = thermalColor(t, 0.60);
+    ctx.fill();
+  });
+
+  // Mean normal — red marker
+  const st = ds.nmStats;
+  if(st && st.count > 0) {
+    const mp = proj(st.meanNx * R, st.meanNy * R, st.meanNz * R, W, H, sc);
+    ctx.beginPath(); ctx.arc(mp.sx, mp.sy, 6, 0, Math.PI*2);
+    ctx.fillStyle = '#c0392b'; ctx.fill();
+    ctx.beginPath(); ctx.arc(mp.sx, mp.sy, 11, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(192,57,43,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#c0392b'; ctx.font = '500 8px DM Mono,monospace';
+    ctx.fillText('MEAN', mp.sx + 14, mp.sy + 3);
+
+    // 1σ confidence cone
+    if (st.stdIncl !== undefined && st.stdIncl > 0.3) {
+      const mLen = Math.hypot(st.meanNx, st.meanNy, st.meanNz);
+      if (mLen > 0.01) {
+        const un = [st.meanNx/mLen, st.meanNy/mLen, st.meanNz/mLen];
+        const sigmaRad = st.stdIncl * Math.PI / 180;
+        let perp = Math.abs(un[0]) > 0.9 ? [0,1,0] : [1,0,0];
+        let dp = perp[0]*un[0]+perp[1]*un[1]+perp[2]*un[2];
+        perp = [perp[0]-dp*un[0], perp[1]-dp*un[1], perp[2]-dp*un[2]];
+        const lp = Math.hypot(...perp); perp = perp.map(v=>v/lp);
+        const p2 = [un[1]*perp[2]-un[2]*perp[1], un[2]*perp[0]-un[0]*perp[2], un[0]*perp[1]-un[1]*perp[0]];
+        ctx.beginPath();
+        const cosS=Math.cos(sigmaRad), sinS=Math.sin(sigmaRad);
+        let fst = true;
+        for (let a = 0; a <= 361; a += 5) {
+          const rad=a*Math.PI/180, ca=Math.cos(rad), sa=Math.sin(rad);
+          const vx=cosS*un[0]+sinS*(ca*perp[0]+sa*p2[0]);
+          const vy=cosS*un[1]+sinS*(ca*perp[1]+sa*p2[1]);
+          const vz=cosS*un[2]+sinS*(ca*perp[2]+sa*p2[2]);
+          const pp2=proj(vx*R,vy*R,vz*R,W,H,sc);
+          if(fst){ctx.moveTo(pp2.sx,pp2.sy);fst=false;}else ctx.lineTo(pp2.sx,pp2.sy);
+        }
+        ctx.closePath();
+        ctx.setLineDash([3,5]);
+        ctx.strokeStyle='rgba(192,57,43,0.45)';
+        ctx.lineWidth=1.2; ctx.stroke(); ctx.setLineDash([]);
+        const lbl=proj((cosS*un[0]+sinS*perp[0])*R,(cosS*un[1]+sinS*perp[1])*R,(cosS*un[2]+sinS*perp[2])*R,W,H,sc);
+        ctx.fillStyle='rgba(192,57,43,0.70)';
+        ctx.font='8px DM Mono,monospace';
+        ctx.fillText('1σ = '+st.stdIncl.toFixed(1)+'°', lbl.sx+4, lbl.sy-3);
+      }
+    }
+  }
+
+  // Legend
+  ctx.font = '8px DM Mono,monospace';
+  ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  ctx.fillText('NORMAL HEMISPHERE  ·  ' + ds.name, 16, 18);
+  const legY = H - 14;
+  [[0,   'flat (0°)'],
+   [0.25, '22.5°'],
+   [0.5,  'mid (45°)'],
+   [0.75, '67.5°'],
+   [1.0,  'steep (90°)']].forEach(([t, lbl], i) => {
+    ctx.fillStyle = thermalColor(t, 0.85);
+    ctx.fillText('■ ' + lbl, 16 + i * 82, legY);
+  });
+}
+
+function renderNMReport(ds, container) {
+  const st = ds.nmStats;
+  if(!st || !st.count) {
+    container.innerHTML = '<div class="sb-label">NORMAL MAP</div><div style="font-size:10px;color:var(--muted);margin-top:8px;">No valid normals found.</div>';
+    return;
+  }
+  container.innerHTML = `
+    <div class="sb-label" style="display:flex; justify-content:space-between; align-items:center;">
+      <span>NORMAL MAP</span>
+      <span style="color:var(--t5); text-transform:none;">[${ds.name}]</span>
+    </div>
+    <div style="font-size:11px; margin:10px 0 6px; font-weight:500;">Surface Statistics</div>
+    <div style="font-size:9px; color:var(--muted); margin-bottom:8px; font-family:'DM Mono',monospace;">${st.count.toLocaleString()} sampled normals · ${ds.nmData.width}×${ds.nmData.height} px</div>
+    <table class="data-table">
+      <tr><th>Mean inclination</th><td>${st.meanIncl.toFixed(1)}°</td></tr>
+      <tr><th>σ inclination</th><td>${st.stdIncl !== undefined ? st.stdIncl.toFixed(1)+'°' : '—'}</td></tr>
+      <tr><th>Mean azimuth</th><td>${st.meanAz.toFixed(1)}°</td></tr>
+      <tr><th>σ azimuth</th><td>${st.stdAzi !== undefined ? st.stdAzi.toFixed(1)+'°' : '—'}</td></tr>
+      <tr><th>Angular RMSE</th><td>${st.angularRMSE !== undefined ? st.angularRMSE.toFixed(2)+'°' : '—'}</td></tr>
+      <tr><th>Mean |N|</th><td>${st.meanMag.toFixed(4)}</td></tr>
+      <tr><th>Nz range</th><td>${st.minNz.toFixed(3)} – ${st.maxNz.toFixed(3)}</td></tr>
+      <tr><th>Invalid normals</th><td>${st.invalidCount !== undefined ? st.invalidCount.toLocaleString()+' ('+st.invalidRatio.toFixed(1)+'%)' : '—'}</td></tr>
+    </table>
+    <div style="font-size:11px; margin:16px 0 6px; font-weight:500;">Inclination Distribution</div>
+    <div style="font-size:9px; color:var(--muted); margin-bottom:8px; font-family:'DM Mono',monospace;">angle from vertical (Nz axis)</div>
+    <table class="data-table">
+      <tr><th>0–15°  flat</th><td>${st.inclDist.flat}%</td></tr>
+      <tr><th>15–30°  mild</th><td>${st.inclDist.mild}%</td></tr>
+      <tr><th>30–45°  moderate</th><td>${st.inclDist.moderate}%</td></tr>
+      <tr><th>&gt;45°  steep</th><td>${st.inclDist.steep}%</td></tr>
+    </table>
+    <div style="font-size:11px; margin:14px 0 5px; font-weight:500;">Inclination Histogram</div>
+    <canvas id="nm-incl-cv" width="260" height="68" style="width:100%;height:68px;border-radius:3px;"></canvas>
+    <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:3px;margin-bottom:14px;">0° flat → 90° steep · bars per 5°</div>
+    <div style="font-size:11px; margin:0 0 5px; font-weight:500;">Azimuth Rose</div>
+    <div style="display:flex;justify-content:center;">
+      <canvas id="nm-azi-cv" width="150" height="150"></canvas>
+    </div>
+    <div style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:3px;">Normal direction distribution (0–360°)</div>`;
+  requestAnimationFrame(() => {
+    _drawInclChart(document.getElementById('nm-incl-cv'), ds.nmData.normals);
+    _drawAziRose(document.getElementById('nm-azi-cv'), ds.nmData.normals);
+  });
+}
+
+function _drawInclChart(cv, normals) {
+  if (!cv || !normals.length) return;
+  const W = cv.width, H = cv.height;
+  const c = cv.getContext('2d');
+  const bins = new Array(18).fill(0);
+  normals.forEach(v => {
+    const deg = Math.acos(Math.max(-1, Math.min(1, v.nz))) * 180 / Math.PI;
+    bins[Math.min(17, Math.floor(deg / 5))]++;
+  });
+  const maxB = Math.max(...bins, 1);
+  const pad = 3, barW = (W - pad * 2) / 18;
+  c.fillStyle = '#fafaf9'; c.fillRect(0, 0, W, H);
+  bins.forEach((b, i) => {
+    const t = i / 17;
+    const bh = Math.max(1, (b / maxB) * (H - 14));
+    c.fillStyle = thermalColor(t, 0.82);
+    c.fillRect(pad + i * barW, H - 12 - bh, barW - 1, bh);
+  });
+  c.fillStyle = 'rgba(0,0,0,0.30)'; c.font = '7px DM Mono,monospace'; c.textAlign = 'center';
+  [0, 15, 30, 45, 60, 75, 90].forEach(deg => {
+    const x = pad + (deg / 5) * barW;
+    c.fillText(deg + '°', x, H - 2);
+  });
+}
+
+function _drawAziRose(cv, normals) {
+  if (!cv || !normals.length) return;
+  const S = cv.width, cx = S / 2, cy = S / 2, r = S / 2 - 14;
+  const c = cv.getContext('2d');
+  const sectors = new Array(16).fill(0);
+  normals.forEach(v => {
+    const az = ((Math.atan2(v.ny, v.nx) * 180 / Math.PI) + 360) % 360;
+    sectors[Math.floor(az / 22.5) % 16]++;
+  });
+  const maxS = Math.max(...sectors, 1);
+  c.fillStyle = '#fafaf9'; c.fillRect(0, 0, S, S);
+  [0.25, 0.5, 0.75, 1.0].forEach(f => {
+    c.beginPath(); c.arc(cx, cy, r * f, 0, Math.PI * 2);
+    c.strokeStyle = 'rgba(0,0,0,0.07)'; c.lineWidth = 0.7; c.stroke();
+  });
+  sectors.forEach((s, i) => {
+    const a0 = (i * 22.5 - 90 - 11.25) * Math.PI / 180;
+    const a1 = a0 + 22.5 * Math.PI / 180;
+    const sr = (s / maxS) * r;
+    const [hr, hg, hb] = hslToRgb(i / 16, 0.75, 0.55);
+    c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, sr, a0, a1); c.closePath();
+    c.fillStyle = `rgba(${hr},${hg},${hb},0.78)`; c.fill();
+  });
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.font = '8px DM Mono,monospace';
+  c.textAlign = 'center';
+  c.fillText('N', cx, cy - r - 3);
+  c.fillText('S', cx, cy + r + 11);
+  c.textAlign = 'left'; c.fillText('E', cx + r + 3, cy + 3);
+  c.textAlign = 'right'; c.fillText('W', cx - r - 3, cy + 3);
+}
+
+function thermalColor(t, a) {
+  // Jet colormap: 0=blue → 0.5=green → 1=red
+  const r = Math.max(0, Math.min(255, Math.round(255 * (1.5 - Math.abs(4*t - 3)))));
+  const g = Math.max(0, Math.min(255, Math.round(255 * (1.5 - Math.abs(4*t - 2)))));
+  const b = Math.max(0, Math.min(255, Math.round(255 * (1.5 - Math.abs(4*t - 1)))));
+  return a !== undefined ? `rgba(${r},${g},${b},${a})` : `rgb(${r},${g},${b})`;
+}
+
+function formatSci(val) {
+  if (val < 1e-6 && val > 0) return "< 1 × 10⁻⁶";
+  if (val === 0) return "0";
+  return val.toExponential(2);
+}
+
+function exportReport(id) {
+  const ds = datasets.find(d => d.id === id);
+  if(!ds) return;
+  const s = ds.stats;
+  const lines = [];
+  const hr = '─'.repeat(48);
+
+  lines.push('RTI DOME — ANALYSIS REPORT');
+  lines.push(hr);
+  lines.push(`File      : ${ds.name}`);
+  lines.push(`Date      : ${new Date().toISOString().slice(0,19).replace('T',' ')}`);
+  lines.push(`Dome R    : ${R} mm   Vertical offset: ${OFF} mm`);
+  lines.push(`Points    : ${ds.pts.length}`);
+  lines.push('');
+
+  if(ds.meta && ds.meta.scaleAvg !== undefined) {
+    const sc       = ds.meta.scaleAvg;
+    const bi       = ds.meta.biasAvg;
+    const cp       = ds.meta.colorprofile || 'sRGB';
+    const isLinear = cp === 'RGB';
+    const good     = isLinear ? (sc >= 0.05 && sc <= 0.35) : (sc >= 0.30 && sc <= 0.70);
+    const warn     = !good && (isLinear ? (sc >= 0.03 && sc <= 0.45) : (sc >= 0.20 && sc <= 0.80));
+    const status      = good ? 'GOOD' : (warn ? 'WARN' : 'POOR');
+    const idealRange  = isLinear ? '0.05–0.35  linear' : '0.30–0.70  sRGB';
+    const profileLabel = isLinear ? 'Linear (RGB)' : 'sRGB';
+    const planes = ds.meta.nplanes !== undefined ? ds.meta.nplanes : (ds.meta.scalePlanes || '—');
+    const pxmm   = ds.meta.pixelSizeInMM !== undefined ? ds.meta.pixelSizeInMM.toFixed(5) + ' mm' : '—';
+    lines.push('PTM QUALITY METRICS');
+    lines.push(hr);
+    lines.push(`Profile       : ${profileLabel}`);
+    lines.push(`Scale (avg)   : ${sc.toFixed(4)}  [${status}]  ideal range [${idealRange}]`);
+    lines.push(`|Bias| (avg)  : ${bi !== undefined ? bi.toFixed(4) : '—'}`);
+    lines.push(`Planes        : ${planes}`);
+    lines.push(`Pixel size    : ${pxmm}`);
+    lines.push('');
+  } else {
+    lines.push('UNIT VECTOR NORM VERIFICATION');
+    lines.push(hr);
+    lines.push(`|v| = sqrt(x² + y² + z²) ≈ 1.000`);
+    lines.push(`Minimum norm          : ${s.minNorm.toFixed(6)}`);
+    lines.push(`Maximum norm          : ${s.maxNorm.toFixed(6)}`);
+    lines.push(`Mean norm             : ${s.meanNorm.toFixed(6)}`);
+    lines.push(`Max deviation from 1.0: ${formatSci(s.maxDev)}`);
+    lines.push('');
+  }
+
+  lines.push('COORDINATES (mm)');
+  lines.push(hr);
+  lines.push(`${'LED'.padEnd(8)} ${'X (mm)'.padStart(9)} ${'Y (mm)'.padStart(9)} ${'Z (mm)'.padStart(9)}`);
+  ds.pts.forEach(p => {
+    lines.push(`${p.img.padEnd(8)} ${p.px.toFixed(1).padStart(9)} ${p.py.toFixed(1).padStart(9)} ${p.hGnd.toFixed(1).padStart(9)}`);
+  });
+
+  const blob = new Blob([lines.join('\n')], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = ds.name.replace(/\.[^.]+$/, '') + '-report.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function renderAnalysisReport() {
+  const reportContainer = document.getElementById('analysis-report');
+  const ds = datasets.find(d => d.id === activeReportId);
+  
+  if(!ds) {
+    reportContainer.innerHTML = '<div class="sb-label">ANALYSIS REPORT</div><div style="font-size:10px; color:var(--muted); margin-top:8px;">Activate a file to view detailed analysis.</div>';
+    return;
+  }
+
+  if(ds.type === 'normalmap') { renderNMReport(ds, reportContainer); return; }
+
+  const s = ds.stats;
+  const relDev = s.targetNorm > 0 ? s.maxDev / s.targetNorm : 0;
+  const isPerfect = s.isUnit ? (s.maxDev < 1e-6) : (relDev < 0.05);
+  const icon = isPerfect ? '<span style="color:#27ae60">✓</span>' : '<span style="color:#e74c3c">⚠</span>';
+  const unitLabel = s.isUnit ? '1.000' : s.targetNorm.toFixed(2) + ' mm';
+  const sectionTitle = s.isUnit ? 'Unit Vector Norm Verification' : 'Vector Norm Verification (mm)';
+  const descText = s.isUnit
+    ? (isPerfect ? `All ${ds.pts.length} vectors are normalised to machine-precision accuracy. ${icon}` : `Vectors are not perfectly normalised. ${icon}`)
+    : (isPerfect ? `All ${ds.pts.length} vectors are within 5% of mean radius (${s.targetNorm.toFixed(1)} mm). ${icon}` : `Vectors deviate from mean radius by ${(relDev*100).toFixed(1)}%. ${icon}`);
+
+  // Build sections separately, order depends on file type
+  const secHeader = `
+    <div class="sb-label" style="display:flex; justify-content:space-between; align-items:center;">
+      <span>ANALYSIS REPORT</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:var(--t5); text-transform:none;">[${ds.name}]</span>
+        <button onclick="exportReport('${ds.id}')" style="font-family:'DM Mono',monospace;font-size:8px;padding:3px 7px;border:1px solid var(--border2);border-radius:3px;color:var(--muted);background:transparent;cursor:pointer;letter-spacing:0.08em;text-transform:uppercase;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--text)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border2)'">↓ export</button>
+      </div>
+    </div>`;
+
+  const secNorm = `
+    <div style="font-size:11px; margin:10px 0 6px; font-weight:500;">${sectionTitle}</div>
+    <div style="font-size:9px; color:var(--muted); margin-bottom:8px; font-family:'DM Mono',monospace;">|v| = &radic;(x&sup2; + y&sup2; + z&sup2;) ≈ ${unitLabel}</div>
+    <table class="data-table">
+      <tr><th>Minimum norm</th><td>${s.minNorm.toFixed(3)}</td></tr>
+      <tr><th>Maximum norm</th><td>${s.maxNorm.toFixed(3)}</td></tr>
+      <tr><th>Mean norm</th><td>${s.meanNorm.toFixed(3)}</td></tr>
+      <tr><th>Max deviation from ${s.isUnit ? '1.0' : 'mean'}</th><td>${formatSci(s.maxDev)}</td></tr>
+    </table>
+    <div style="font-size:9px; color:var(--text); margin-bottom:20px; font-family:'DM Mono',monospace;">${descText}</div>`;
+
+  let secCoords = `
+    <div style="font-size:11px; margin:10px 0 6px; font-weight:500;">Coordinates (mm)</div>
+    <div style="font-size:9px; color:var(--muted); margin-bottom:8px; font-family:'DM Mono',monospace;">Center: (0, 0, ${OFF}mm), R=${R}mm</div>
+    <table class="data-table" style="margin-bottom:0;">
+      <tr><th>LED</th><th>X</th><th>Y</th><th>Z</th></tr>`;
+  ds.pts.forEach(p => {
+    secCoords += `<tr><td>${p.img}</td><td>${p.px.toFixed(1)}</td><td>${p.py.toFixed(1)}</td><td>${p.hGnd.toFixed(1)}</td></tr>`;
+  });
+  secCoords += `</table>`;
+
+  let secPTM = '';
+  if(ds.meta && ds.meta.scaleAvg !== undefined) {
+    const sc        = ds.meta.scaleAvg;
+    const bi        = ds.meta.biasAvg;
+    const cp        = ds.meta.colorprofile || 'sRGB';
+    const isLinear  = cp === 'RGB';
+    const good      = isLinear ? (sc >= 0.05 && sc <= 0.35) : (sc >= 0.30 && sc <= 0.70);
+    const warn      = !good && (isLinear ? (sc >= 0.03 && sc <= 0.45) : (sc >= 0.20 && sc <= 0.80));
+    const statusCol    = good ? '#27ae60' : (warn ? '#e67e22' : '#e74c3c');
+    const statusTxt    = good ? 'GOOD' : (warn ? 'WARN' : 'POOR');
+    const idealRange   = isLinear ? '0.05–0.35' : '0.30–0.70';
+    const profileLabel = isLinear ? 'Linear (RGB)' : 'sRGB';
+    const noteIcon = good
+      ? `<span style="color:#27ae60">✓ Scale within ideal range.</span>`
+      : warn
+        ? `<span style="color:#e67e22">⚠ Slightly outside ideal range [${idealRange}].</span>`
+        : isLinear
+          ? `<span style="color:#e74c3c">⚠ Scale outside expected range for linear input — check exposure or LP file.</span>`
+          : `<span style="color:#e74c3c">⚠ Scale outside expected range — check exposure or LP file.</span>`;
+    const planes = ds.meta.nplanes !== undefined ? ds.meta.nplanes : (ds.meta.scalePlanes || '—');
+    const pxmm   = ds.meta.pixelSizeInMM !== undefined ? ds.meta.pixelSizeInMM.toFixed(5) + ' mm' : '—';
+    secPTM = `
+      <div style="font-size:11px; margin:10px 0 6px; font-weight:500;">PTM Quality Metrics</div>
+      <div style="font-size:9px; color:var(--muted); margin-bottom:8px; font-family:'DM Mono',monospace;">materials[0] · info.json · ideal [${idealRange}]</div>
+      <table class="data-table">
+        <tr><th>Profile</th><td>${profileLabel}</td></tr>
+        <tr><th>Scale (avg)</th><td>${sc.toFixed(4)}&ensp;<span style="color:${statusCol};font-weight:500;">${statusTxt}</span></td></tr>
+        <tr><th>|Bias| (avg)</th><td>${bi !== undefined ? bi.toFixed(4) : '—'}</td></tr>
+        <tr><th>Planes</th><td>${planes}</td></tr>
+        <tr><th>Pixel size</th><td>${pxmm}</td></tr>
+      </table>
+      <div style="font-size:9px; color:var(--text); margin-bottom:20px; font-family:'DM Mono',monospace;">${noteIcon}</div>`;
+  }
+
+  // info.json: PTM → Coordinates
+  // .lp / .dome / .obj: Norm → Coordinates
+  const order = ds.meta ? [secPTM, secCoords] : [secNorm, secCoords];
+  reportContainer.innerHTML = secHeader + order.join('');
+}
+
+// --- Left Sidebar & Tier Controls ---
+function setTier(t,el){
+  if(t===0){
+    const allOn=[1,2,3,4,5,6].every(i=>visT.has(i));
+    if(allOn){visT=new Set([0]);document.querySelectorAll('[data-tier]').forEach(e=>e.classList.remove('active'));el.classList.add('active');}
+    else{visT=new Set([0,1,2,3,4,5,6]);document.querySelectorAll('[data-tier]').forEach(e=>e.classList.add('active'));}
+  } else {
+    if(visT.has(t))visT.delete(t); else visT.add(t);
+    el.classList.toggle('active',visT.has(t));
+    const allOn=[1,2,3,4,5,6].every(i=>visT.has(i));
+    document.querySelector('[data-tier="0"]').classList.toggle('active',allOn);
+    if(allOn)visT.add(0); else visT.delete(0);
+  }
+  updateStats();draw();
+}
+function togOpt(k,el){opts[k]=!opts[k];el.classList.toggle('on',opts[k]);draw();}
+function resetView(){rotAz=DEF.az;rotEl=DEF.el;zoom=DEF.zoom;draw();}
+
+// --- Rendering Logic ---
+function proj(wx,wy,wz,W,H,sc){
+  const cA=Math.cos(rotAz),sA=Math.sin(rotAz);
+  let rx=wx*cA-wy*sA,ry=wx*sA+wy*cA;
+  const cE=Math.cos(rotEl),sE=Math.sin(rotEl);
+  let fy=ry*cE-wz*sE,fz=ry*sE+wz*cE,fx=rx;
+  const fov=900,zd=800,f=fov/(fov+fy+zd);
+  const dCz=(R-OFF)/2;
+  return{sx:W/2+fx*sc*f*zoom,sy:H/2-fz*sc*f*zoom+(dCz*sE)*sc*f*zoom,depth:fy};
+}
+function arc(zv,rr,W,H,sc,col,lw,dash){
+  ctx.beginPath();ctx.setLineDash(dash||[]);ctx.strokeStyle=col;ctx.lineWidth=lw;
+  let f=true;
+  for(let a=0;a<=360;a+=5){
+    const p=proj(rr*Math.cos(a*Math.PI/180),rr*Math.sin(a*Math.PI/180),zv,W,H,sc);
+    f?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);f=false;
+  }
+  ctx.stroke();ctx.setLineDash([]);
+}
+function draw(){
+  const activeNM = datasets.find(d => d.active && d.type === 'normalmap');
+  if(activeNM) { drawHemisphere(activeNM); return; }
+
+  const dpr=window.devicePixelRatio||1;
+  const W=canvas.clientWidth,H=canvas.clientHeight;
+  if(!W||!H)return;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  ctx.scale(dpr,dpr);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
+  const sc=Math.min(W,H)*0.46/(R+OFF);
+  
+  if(opts.G){
+    for(let r=70;r<=R+5;r+=70)arc(-OFF,r,W,H,sc,'rgba(0,0,0,0.05)',0.7);
+    for(let a=0;a<360;a+=45){
+      ctx.beginPath();
+      const p0=proj(0,0,-OFF,W,H,sc),p1=proj((R+5)*Math.cos(a*Math.PI/180),(R+5)*Math.sin(a*Math.PI/180),-OFF,W,H,sc);
+      ctx.moveTo(p0.sx,p0.sy);ctx.lineTo(p1.sx,p1.sy);
+      ctx.strokeStyle='rgba(0,0,0,0.04)';ctx.lineWidth=0.6;ctx.stroke();
+    }
+    const gl=proj(R+18,0,-OFF,W,H,sc);
+    ctx.fillStyle='rgba(0,0,0,0.20)';ctx.font='8px DM Mono,monospace';ctx.fillText('GROUND',gl.sx+4,gl.sy+3);
+  }
+  if(opts.S){
+    for(let lat=10;lat<=80;lat+=10)arc(Math.sin(lat*Math.PI/180)*R,Math.cos(lat*Math.PI/180)*R,W,H,sc,'rgba(0,0,0,0.06)',0.7);
+    for(let lon=0;lon<360;lon+=20){
+      ctx.beginPath();ctx.strokeStyle='rgba(0,0,0,0.05)';ctx.lineWidth=0.7;let f=true;
+      for(let lat=0;lat<=90;lat+=4){
+        const rr=Math.cos(lat*Math.PI/180)*R,zz=Math.sin(lat*Math.PI/180)*R;
+        const p=proj(rr*Math.cos(lon*Math.PI/180),rr*Math.sin(lon*Math.PI/180),zz,W,H,sc);
+        f?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);f=false;
+      }ctx.stroke();
+    }
+    arc(0,R,W,H,sc,'rgba(0,0,0,0.18)',1.2);
+    arc(-OFF,R,W,H,sc,'rgba(0,0,0,0.09)',0.8);
+    for(let a=0;a<360;a+=45){
+      ctx.beginPath();ctx.strokeStyle='rgba(0,0,0,0.07)';ctx.lineWidth=0.7;
+      const p0=proj(R*Math.cos(a*Math.PI/180),R*Math.sin(a*Math.PI/180),0,W,H,sc);
+      const p1=proj(R*Math.cos(a*Math.PI/180),R*Math.sin(a*Math.PI/180),-OFF,W,H,sc);
+      ctx.moveTo(p0.sx,p0.sy);ctx.lineTo(p1.sx,p1.sy);ctx.stroke();
+    }
+  }
+  if(opts.F){
+    const fp=proj(0,0,0,W,H,sc);
+    ctx.beginPath();ctx.arc(fp.sx,fp.sy,4,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,0.72)';ctx.fill();
+    ctx.beginPath();ctx.arc(fp.sx,fp.sy,8,0,Math.PI*2);ctx.strokeStyle='rgba(0,0,0,0.12)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,0.40)';ctx.font='8px DM Mono,monospace';ctx.fillText('V\u202f=\u202f30\u202fMM',fp.sx+12,fp.sy+3);
+  }
+
+  // Gather visible points
+  let allVisPts = [];
+  datasets.filter(d=>d.active).forEach(ds => {
+    ds.pts.filter(p=>visT.has(p.tier)).forEach(p => {
+      allVisPts.push({ ...p, dsName: ds.name });
+    });
+  });
+
+  if(opts.R){
+    const fp=proj(0,0,0,W,H,sc);
+    allVisPts.forEach(p=>{
+      const ep=proj(p.px,p.py,p.pz,W,H,sc);
+      ctx.beginPath();ctx.moveTo(fp.sx,fp.sy);ctx.lineTo(ep.sx,ep.sy);
+      ctx.strokeStyle='rgba(0,0,0,0.04)';ctx.lineWidth=0.6;ctx.stroke();
+    });
+  }
+
+  [...allVisPts].sort((a,b)=>proj(a.px,a.py,a.pz,W,H,sc).depth-proj(b.px,b.py,b.pz,W,H,sc).depth)
+  .forEach(p=>{
+    const pp=proj(p.px,p.py,p.pz,W,H,sc);
+    // Find first and last LED per dataset
+    const ds = datasets.find(d=>d.active && d.pts.some(pt=>pt.img===p.img));
+    const dsFirst = ds ? ds.pts[0].img : null;
+    const dsLast = ds ? ds.pts[ds.pts.length-1].img : null;
+    const isFirst = p.img === dsFirst;
+    const isLast = p.img === dsLast;
+    const special = isFirst || isLast;
+    
+    ctx.beginPath();ctx.arc(pp.sx,pp.sy,special?8:6.5,0,Math.PI*2);
+    ctx.fillStyle=special?'#c0392b':(COLS[p.tier-1] || '#000');ctx.fill();
+    ctx.strokeStyle=special?'rgba(255,180,180,0.7)':'rgba(255,255,255,0.6)';
+    ctx.lineWidth=special?1.5:1;ctx.stroke();
+    ctx.beginPath();ctx.arc(pp.sx-1.5,pp.sy-1.5,2,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.22)';ctx.fill();
+    if(special){
+      ctx.fillStyle='#c0392b';ctx.font='500 8px DM Mono,monospace';
+      ctx.fillText(isFirst?'FIRST':'LAST',pp.sx+10,pp.sy+3);
+    }
+  });
+
+  if(opts.H&&opts.S){
+    [1,2,3,4,5,6].forEach(t=>{
+      if(!visT.has(t))return;
+      const tp = allVisPts.filter(p=>p.tier===t);
+      if(tp.length === 0) return;
+      const mz=tp.reduce((s,p)=>s+p.pz,0)/tp.length;
+      const mhg=Math.round(tp.reduce((s,p)=>s+p.hGnd,0)/tp.length);
+      const pe=proj(R*0.72,0,mz,W,H,sc),pb=proj(R*0.72,0,0,W,H,sc);
+      ctx.beginPath();ctx.setLineDash([2,4]);
+      ctx.moveTo(pb.sx,pb.sy);ctx.lineTo(pe.sx,pe.sy);
+      ctx.strokeStyle=COLS[t-1]+'88';ctx.lineWidth=0.8;ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=COLS[t-1];ctx.font='500 9px DM Mono,monospace';
+      ctx.fillText(mhg+'\u202fmm',pe.sx+5,pe.sy+3);
+    });
+  }
+}
+
+// --- Canvas Interactions ---
+canvas.addEventListener('mousedown',e=>{drag=true;const r=canvas.getBoundingClientRect();lmx=e.clientX-r.left;lmy=e.clientY-r.top;});
+canvas.addEventListener('mouseup',()=>drag=false);
+canvas.addEventListener('mouseleave',()=>{drag=false;tip.style.display='none';});
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  const W=canvas.clientWidth,H=canvas.clientHeight;
+  const sc=Math.min(W,H)*0.46/(R+OFF);
+  if(drag){
+    rotAz+=(mx-lmx)*0.007;rotEl+=(my-lmy)*0.007;
+    rotEl=Math.max(-0.05,Math.min(Math.PI/2-0.05,rotEl));
+    lmx=mx;lmy=my;draw();return;
+  }
+  
+  let allVisPts = [];
+  datasets.filter(d=>d.active).forEach(ds => {
+    ds.pts.filter(p=>visT.has(p.tier)).forEach(p => { allVisPts.push({ ...p, dsName: ds.name }); });
+  });
+
+  let hit=null,minD=Infinity;
+  allVisPts.forEach(p=>{const pp=proj(p.px,p.py,p.pz,W,H,sc);const d=Math.hypot(pp.sx-mx,pp.sy-my);if(d<14&&d<minD){minD=d;hit=p;}});
+  
+  if(hit){
+    tip.style.display='block';
+    tip.style.left=(mx>W*0.65?(mx-215):mx+14)+'px';
+    tip.style.top=(my-6)+'px';
+    const xmm=hit.px.toFixed(1), ymm=hit.py.toFixed(1), zmm=hit.hGnd.toFixed(1);
+    tip.innerHTML='<strong>'+hit.img+'</strong>  Tier '+hit.tier+' &middot; '+hit.elev+'\u00b0<br>'
+      +'X\u2009'+xmm+'\u202fmm&emsp;Y\u2009'+ymm+'\u202fmm&emsp;Z\u2009'+zmm+'\u202fmm'
+      +'<br><span style="color:var(--text);font-size:9px;font-weight:500;">['+hit.dsName+']</span>';
+  } else {tip.style.display='none';}
+});
+
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();zoom=Math.max(0.25,Math.min(7,zoom*(e.deltaY<0?1.09:0.92)));draw();
+},{passive:false});
+
+let lastTD=null;
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){const t=e.touches[0],r=canvas.getBoundingClientRect();lmx=t.clientX-r.left;lmy=t.clientY-r.top;drag=true;}
+  if(e.touches.length===2){drag=false;lastTD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.touches.length===1&&drag){const t=e.touches[0],r=canvas.getBoundingClientRect();const mx=t.clientX-r.left,my=t.clientY-r.top;rotAz+=(mx-lmx)*0.007;rotEl+=(my-lmy)*0.007;rotEl=Math.max(-0.05,Math.min(Math.PI/2-0.05,rotEl));lmx=mx;lmy=my;draw();}
+  if(e.touches.length===2&&lastTD){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=Math.max(0.25,Math.min(7,zoom*(d/lastTD)));lastTD=d;draw();}
+},{passive:false});
+canvas.addEventListener('touchend',()=>{drag=false;lastTD=null;});
+
+// Updates both the bottom statbar AND the left sidebar tier degree texts based on loaded data
+function updateStats(){
+  const activeNM = datasets.find(d => d.active && d.type === 'normalmap');
+  if(activeNM && activeNM.nmStats) {
+    const st = activeNM.nmStats;
+    document.getElementById('statbar').innerHTML =
+      `<div class="stat-cell"><div class="stat-tier">NORMALS</div><div class="stat-val">${st.count.toLocaleString()}</div></div>` +
+      `<div class="stat-cell"><div class="stat-tier">INCL. μ / σ</div><div class="stat-val">${st.meanIncl.toFixed(1)}° / ${st.stdIncl !== undefined ? st.stdIncl.toFixed(1)+'°' : '—'}</div></div>` +
+      `<div class="stat-cell"><div class="stat-tier">AZI. μ / σ</div><div class="stat-val">${st.meanAz.toFixed(1)}° / ${st.stdAzi !== undefined ? st.stdAzi.toFixed(1)+'°' : '—'}</div></div>` +
+      `<div class="stat-cell"><div class="stat-tier">ANG. RMSE</div><div class="stat-val">${st.angularRMSE !== undefined ? st.angularRMSE.toFixed(2)+'°' : '—'}</div></div>` +
+      `<div class="stat-cell"><div class="stat-tier">INVALID</div><div class="stat-val">${st.invalidRatio !== undefined ? st.invalidRatio.toFixed(1)+'%' : '—'}</div></div>` +
+      `<div class="stat-cell"><div class="stat-tier">IMAGE SIZE</div><div class="stat-val">${activeNM.nmData.width}×${activeNM.nmData.height}</div></div>`;
+    return;
+  }
+
+  let activeDatasetsPts = [];
+  datasets.filter(d=>d.active).forEach(ds => { activeDatasetsPts.push(...ds.pts); });
+
+  // Update Bottom Bar
+  document.getElementById('statbar').innerHTML=[1,2,3,4,5,6].map(i=>{
+    const tp = activeDatasetsPts.filter(p=>p.tier===i);
+    if(tp.length === 0) {
+      return`<div class="stat-cell inactive"><div class="stat-tier"><span class="stat-dot" style="background:${COLS[i-1]}"></span>${TLBLS[i-1]}</div><div class="stat-val">-</div></div>`;
+    }
+    const me=(tp.reduce((s,p)=>s+p.elev,0)/tp.length).toFixed(1);
+    const mh=Math.round(tp.reduce((s,p)=>s+p.hGnd,0)/tp.length);
+    return`<div class="stat-cell${visT.has(i)?'':' inactive'}"><div class="stat-tier"><span class="stat-dot" style="background:${COLS[i-1]}"></span>${TLBLS[i-1]}</div><div class="stat-val">${me}&deg; &middot; ${mh}&thinsp;mm &middot; ${(mh/10).toFixed(1)}&thinsp;cm</div></div>`;
+  }).join('');
+
+  // Update Left Sidebar Tier Degrees/Heights dynamically
+  [1,2,3,4,5,6].forEach(i=>{
+    const tp = activeDatasetsPts.filter(p=>p.tier===i);
+    const elSpan = document.getElementById('tier-deg-'+i);
+    if (elSpan) {
+      if(tp.length > 0) {
+        const me=(tp.reduce((s,p)=>s+p.elev,0)/tp.length).toFixed(1);
+        const mh=Math.round(tp.reduce((s,p)=>s+p.hGnd,0)/tp.length);
+        elSpan.innerHTML = `~${me}&deg;&thinsp;&middot;&thinsp;${mh}&thinsp;mm`;
+      } else {
+        elSpan.innerHTML = `-`;
+      }
+    }
+  });
+}
+
+const ro=new ResizeObserver(()=>{ draw(); if(hmMode && _hmCanvas) _drawHeatmapToScreen(); });
+ro.observe(cwrap);
+updateUI(); // Initial run
+setTimeout(draw,60);
+
+// ── Sphere Scale ────────────────────────────────────────────────
+
+let spMode = false;
+
+function toggleSphereMode() {
+  spMode ? exitSphereMode() : enterSphereMode();
+}
+
+function enterSphereMode() {
+  spMode = true;
+  const _s3d = document.getElementById('sw3d');
+  if (_s3d && _s3d.classList.contains('on')) { _s3d.classList.remove('on'); _3dDestroy(); }
+  if (hmMode) document.getElementById('hm-cv').style.display = 'none';
+  document.getElementById('sp-canvas-area').style.display = 'block';
+  document.getElementById('cv').style.display = 'none';
+  document.getElementById('tip').style.display = 'none';
+  document.getElementById('sp-sidebar').style.display = 'flex';
+  document.getElementById('analysis-report').style.display = 'none';
+}
+
+function exitSphereMode() {
+  spMode = false;
+  document.getElementById('sp-canvas-area').style.display = 'none';
+  document.getElementById('sp-sidebar').style.display = 'none';
+  document.getElementById('analysis-report').style.display = 'block';
+  if (hmMode && _hmCanvas) { _drawHeatmapToScreen(); } else { document.getElementById('cv').style.display = 'block'; draw(); }
+}
+
+(function() {
+  const spCv     = document.getElementById('sp-cv');
+  const spCtx    = spCv.getContext('2d');
+  const spLabels = document.getElementById('sp-labels');
+  const spWrap   = document.getElementById('sp-canvas-area');
+
+  let spImg = null, spPoints = [], spTemp = null;
+  let spScale = 1, spOx = 0, spOy = 0;
+  let spPanning = false, spDrawing = false, spLmx = 0, spLmy = 0;
+
+  function spInitImage(img) {
+    spImg = img;
+    document.getElementById('sp-res').textContent = img.width + ' × ' + img.height + ' px';
+    const cw = spWrap.clientWidth, ch = spWrap.clientHeight;
+    const r = Math.min(cw / img.width, ch / img.height);
+    spScale = r < 1 ? r : 1;
+    spOx = (cw - img.width * spScale) / 2;
+    spOy = (ch - img.height * spScale) / 2;
+    spCv.width  = img.width;
+    spCv.height = img.height;
+    spResetPoints();
+    spDraw();
+  }
+
+  document.getElementById('sp-img-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => { enterSphereMode(); requestAnimationFrame(() => spInitImage(img)); };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function spGetPos(e) {
+    const rect = spCv.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (spCv.width  / rect.width),
+      y: (e.clientY - rect.top)  * (spCv.height / rect.height)
+    };
+  }
+
+  function spDraw() {
+    if (!spImg) return;
+    spCv.style.transform = `translate(${spOx}px,${spOy}px) scale(${spScale})`;
+    spCtx.clearRect(0, 0, spCv.width, spCv.height);
+    spCtx.drawImage(spImg, 0, 0);
+    const pts = [...spPoints];
+    if (spTemp) pts.push(spTemp);
+    if (pts.length === 2) {
+      const p1 = pts[0], p2 = pts[1];
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const diam = Math.sqrt(dx*dx + dy*dy);
+      const cx = (p1.x + p2.x) / 2, cy = (p1.y + p2.y) / 2;
+      const sw = 1.5 / spScale;
+      spCtx.save();
+      spCtx.shadowColor = 'rgba(0,0,0,0.55)';
+      spCtx.shadowBlur = 3;
+      spCtx.strokeStyle = 'rgba(255,255,255,0.95)';
+      spCtx.lineWidth = sw;
+      spCtx.setLineDash([7 / spScale, 5 / spScale]);
+      spCtx.beginPath(); spCtx.moveTo(p1.x, p1.y); spCtx.lineTo(p2.x, p2.y); spCtx.stroke();
+      spCtx.beginPath(); spCtx.arc(cx, cy, diam / 2, 0, Math.PI * 2); spCtx.stroke();
+      spCtx.setLineDash([]);
+      spCtx.beginPath(); spCtx.arc(cx, cy, 1.5 / spScale, 0, Math.PI * 2);
+      spCtx.fillStyle = 'rgba(255,255,255,0.95)'; spCtx.fill();
+      spCtx.restore();
+    }
+    spUpdateMarkers(pts);
+  }
+
+  function spUpdateMarkers(pts) {
+    spLabels.innerHTML = '';
+    if (pts.length === 2) {
+      const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      pts.forEach((p, i) => {
+        const m = document.createElement('div');
+        m.className = 'sp-marker ' + (i === 0 ? 'sp-marker-a' : 'sp-marker-b');
+        m.style.left = (spOx + p.x * spScale) + 'px';
+        m.style.top  = (spOy + p.y * spScale) + 'px';
+        m.style.transform = i === 0
+          ? `translate(0,-50%) rotate(${angle*180/Math.PI}deg)`
+          : `translate(-100%,-50%) rotate(${angle*180/Math.PI}deg)`;
+        spLabels.appendChild(m);
+      });
+    } else if (pts.length === 1) {
+      const m = document.createElement('div');
+      m.className = 'sp-marker sp-marker-a';
+      m.style.left = (spOx + pts[0].x * spScale) + 'px';
+      m.style.top  = (spOy + pts[0].y * spScale) + 'px';
+      m.style.transform = 'translate(0,-50%)';
+      spLabels.appendChild(m);
+    }
+  }
+
+  function spCalc() {
+    if (spPoints.length < 2 || !spImg) return;
+    const dx = spPoints[1].x - spPoints[0].x, dy = spPoints[1].y - spPoints[0].y;
+    const pxDiam = Math.sqrt(dx*dx + dy*dy);
+    const refMM  = parseFloat(document.getElementById('sp-ref-dist').value) || 40;
+    const mmPx   = refMM / pxDiam;
+    document.getElementById('sp-px-dist').textContent = pxDiam.toFixed(2) + ' px';
+    document.getElementById('sp-img-w').textContent   = (spImg.width  * mmPx).toFixed(2) + ' mm';
+    document.getElementById('sp-img-h').textContent   = (spImg.height * mmPx).toFixed(2) + ' mm';
+    document.getElementById('sp-results').style.display = 'flex';
+  }
+
+  function spResetPoints() {
+    spPoints = []; spTemp = null; spLabels.innerHTML = '';
+    document.getElementById('sp-results').style.display = 'none';
+    spDraw();
+  }
+  window.spResetPoints = spResetPoints;
+
+  document.getElementById('sp-ref-dist').addEventListener('input', spCalc);
+
+  spCv.addEventListener('mousedown', e => {
+    if (e.button !== 0) { spPanning = true; spLmx = e.clientX; spLmy = e.clientY; return; }
+    if (!spImg) return;
+    if (spPoints.length >= 2) spResetPoints();
+    spPoints.push(spGetPos(e));
+    spDrawing = true;
+    spDraw();
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!spMode) return;
+    if (spPanning) {
+      spOx += e.clientX - spLmx; spOy += e.clientY - spLmy;
+      spLmx = e.clientX; spLmy = e.clientY;
+      spDraw();
+    } else if (spDrawing && spPoints.length === 1) {
+      spTemp = spGetPos(e);
+      spDraw();
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (!spMode) return;
+    if (spPanning) { spPanning = false; return; }
+    if (spDrawing) {
+      const pos = spGetPos(e);
+      if (spPoints.length === 1) {
+        const dx = pos.x - spPoints[0].x, dy = pos.y - spPoints[0].y;
+        if (Math.sqrt(dx*dx + dy*dy) > 1 / spScale) spPoints.push(pos);
+      }
+      spDrawing = false; spTemp = null;
+      if (spPoints.length === 2) spCalc();
+      spDraw();
+    }
+  });
+
+  spWrap.addEventListener('contextmenu', e => e.preventDefault());
+
+  spWrap.addEventListener('wheel', e => {
+    if (!spImg) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const old = spScale;
+    spScale = Math.max(0.01, Math.min(50, spScale * factor));
+    const rect = spWrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    spOx = mx - (mx - spOx) * (spScale / old);
+    spOy = my - (my - spOy) * (spScale / old);
+    spDraw();
+  }, { passive: false });
+
+  const spRo = new ResizeObserver(() => { if (spImg) spDraw(); });
+  spRo.observe(spWrap);
+
+  window.loadSpherePhoto = function(name, dataURL) {
+    const img = new Image();
+    img.onload = () => { enterSphereMode(); requestAnimationFrame(() => spInitImage(img)); };
+    img.src = dataURL;
+  };
+})();
+
+// ── Heatmap helpers ───────────────────────────────────────────────────────────
+
+// RdYlBu_r colormap (matplotlib): t=0 → blue, t=0.5 → yellow, t=1 → red
+function _rdylbu(t) {
+  const stops = [
+    [0.00,  69, 117, 180],
+    [0.25, 116, 173, 209],
+    [0.50, 255, 255, 191],
+    [0.75, 253, 174,  97],
+    [1.00, 215,  48,  39]
+  ];
+  let i = 0;
+  while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+  const [t0, r0, g0, b0] = stops[i], [t1, r1, g1, b1] = stops[i + 1];
+  const s = (t - t0) / (t1 - t0);
+  return [Math.round(r0 + (r1-r0)*s), Math.round(g0 + (g1-g0)*s), Math.round(b0 + (b1-b0)*s)];
+}
+
+// Separable box blur — two-pass O(n), handles -999 sentinel (missing pixels)
+function _boxBlur(arr, w, h, r) {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  // Horizontal pass
+  for (let y = 0; y < h; y++) {
+    let sum = 0, cnt = 0, base = y * w;
+    for (let x = 0; x < w; x++) {
+      const add = x + r; if (add < w && arr[base + add] !== -999) { sum += arr[base + add]; cnt++; }
+      const rem = x - r - 1; if (rem >= 0 && arr[base + rem] !== -999) { sum -= arr[base + rem]; cnt--; }
+      tmp[base + x] = cnt > 0 ? sum / cnt : 0;
+    }
+  }
+  // Vertical pass
+  for (let x = 0; x < w; x++) {
+    let sum = 0, cnt = 0;
+    for (let y = 0; y < h; y++) {
+      const add = y + r; if (add < h) { sum += tmp[add * w + x]; cnt++; }
+      const rem = y - r - 1; if (rem >= 0) { sum -= tmp[rem * w + x]; cnt--; }
+      out[y * w + x] = cnt > 0 ? sum / cnt : 0;
+    }
+  }
+  return out;
+}
+
+// ── Heatmap ───────────────────────────────────────────────────────────────────
+function hslToRgb(h, s, l) {
+  const q = l < 0.5 ? l*(1+s) : l+s-l*s, p = 2*l-q;
+  const hue2 = (p,q,t) => { if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<0.5)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p; };
+  return [Math.round(hue2(p,q,h+1/3)*255), Math.round(hue2(p,q,h)*255), Math.round(hue2(p,q,h-1/3)*255)];
+}
+
+function setHeatmap(mode) {
+  const hmCv = document.getElementById('hm-cv');
+  if (hmMode === mode) {
+    hmMode = null; _hmCanvas = null;
+    hmCv.style.display = 'none';
+    canvas.style.display = 'block';
+    draw(); _updateHmBtns(); _updateHmLegend();
+    return;
+  }
+  hmMode = mode;
+  _updateHmBtns(); _updateHmLegend();
+  _renderHeatmap();
+}
+
+function _updateHmBtns() {
+  ['INC','FLAT','CURL','HEIGHT'].forEach(m => {
+    const btn = document.getElementById('hm-btn-' + m.toLowerCase());
+    if (btn) btn.classList.toggle('active', hmMode === m);
+  });
+}
+
+function _updateHmLegend() {
+  const el = document.getElementById('hm-legend');
+  if (!el) return;
+  if      (hmMode === 'INC')    el.textContent = 'Blue = flat · Red = steep';
+  else if (hmMode === 'FLAT')   el.textContent = 'White = flat (nz≈1) · Black = steep';
+  else if (hmMode === 'CURL')   el.textContent = 'Blue = smooth · Red = high curvature';
+  else if (hmMode === 'HEIGHT') el.textContent = 'Blue = incision · Red = raised · high-pass on nz';
+  else el.textContent = '';
+}
+
+function _renderHeatmap() {
+  const nm = datasets.find(d => d.active && d.type === 'normalmap');
+  if (!nm || !nm.nmData.dataURL) return;
+  const img = new Image();
+  img.onload = () => {
+    const maxDim = 1200;
+    const sc = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(img, 0, 0, w, h);
+    const src = tctx.getImageData(0, 0, w, h).data;
+    const out = new ImageData(w, h);
+    const mode = hmMode;
+    // Pre-compute HEIGHT mode: high-pass filter on nz (Federico approach)
+    let heightBuf = null, heightLo = 0, heightRange = 1;
+    if (mode === 'HEIGHT') {
+      const nzArr = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const si = i * 4;
+        const r = src[si], g = src[si+1], b = src[si+2];
+        nzArr[i] = (r < 5 && g < 5 && b < 5) ? -999 : (b / 255) * 2 - 1;
+      }
+      const blurR = Math.round(Math.min(w, h) * 0.08); // ~8% of shorter dimension
+      const blurred = _boxBlur(nzArr, w, h, blurR);
+      heightBuf = new Float32Array(w * h);
+      const vals = [];
+      for (let i = 0; i < w * h; i++) {
+        if (nzArr[i] === -999) { heightBuf[i] = -999; continue; }
+        const hp = nzArr[i] - blurred[i];
+        heightBuf[i] = hp;
+        vals.push(hp);
+      }
+      vals.sort((a, b) => a - b);
+      heightLo = vals[Math.floor(vals.length * 0.05)];
+      const heightHi = vals[Math.floor(vals.length * 0.95)];
+      heightRange = (heightHi - heightLo) || 1;
+    }
+
+    // Pre-compute per-pixel curvature for CURL mode
+    let curlBuf = null, curlMax = 1e-9;
+    if (mode === 'CURL') {
+      curlBuf = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const r0=src[i], g0=src[i+1], b0=src[i+2];
+          if (r0<5 && g0<5 && b0<5) { curlBuf[y*w+x]=-1; continue; }
+          const nx0=(r0/255)*2-1, ny0=(g0/255)*2-1, nz0=(b0/255)*2-1;
+          const len0=Math.hypot(nx0,ny0,nz0);
+          if (len0<0.01) { curlBuf[y*w+x]=-1; continue; }
+          let sum=0, cnt=0;
+          for (const [ddx,ddy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+            const nx2=x+ddx, ny2=y+ddy;
+            if (nx2<0||nx2>=w||ny2<0||ny2>=h) continue;
+            const j=(ny2*w+nx2)*4;
+            const r1=src[j], g1=src[j+1], b1=src[j+2];
+            if (r1<5&&g1<5&&b1<5) continue;
+            const nxa=(r1/255)*2-1, nya=(g1/255)*2-1, nza=(b1/255)*2-1;
+            const lenA=Math.hypot(nxa,nya,nza);
+            if (lenA<0.01) continue;
+            const dot=(nx0*nxa+ny0*nya+nz0*nza)/(len0*lenA);
+            sum+=Math.acos(Math.max(-1,Math.min(1,dot)));
+            cnt++;
+          }
+          const avg=cnt>0?sum/cnt:0;
+          curlBuf[y*w+x]=avg;
+          if(avg>curlMax) curlMax=avg;
+        }
+      }
+    }
+    for (let i = 0; i < src.length; i += 4) {
+      const r = src[i], g = src[i+1], b = src[i+2];
+      if (r < 5 && g < 5 && b < 5) { out.data[i+3] = 0; continue; }
+      const nx=(r/255)*2-1, ny=(g/255)*2-1, nz=(b/255)*2-1;
+      let cr, cg, cb;
+      if (mode === 'INC') {
+        const t = Math.acos(Math.max(-1, Math.min(1, nz))) / (Math.PI/2);
+        cr = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-3)))));
+        cg = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-2)))));
+        cb = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-1)))));
+      } else if (mode === 'CURL') {
+        const v = curlBuf[i/4];
+        if (v < 0) { out.data[i+3] = 0; continue; }
+        const t = v / curlMax;
+        cr = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-3)))));
+        cg = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-2)))));
+        cb = Math.max(0,Math.min(255,Math.round(255*(1.5-Math.abs(4*t-1)))));
+      } else if (mode === 'HEIGHT') {
+        const hv = heightBuf[i / 4];
+        if (hv === -999) { out.data[i+3] = 0; continue; }
+        const t = Math.max(0, Math.min(1, (hv - heightLo) / heightRange));
+        [cr, cg, cb] = _rdylbu(t);
+      } else {
+        const v = Math.round(Math.max(0, Math.min(1, nz))*255);
+        cr = cg = cb = v;
+      }
+      out.data[i]=cr; out.data[i+1]=cg; out.data[i+2]=cb; out.data[i+3]=255;
+    }
+    tctx.putImageData(out, 0, 0);
+    _hmCanvas = tmp;
+    _hmCurrentNMId = nm.id;
+    _drawHeatmapToScreen();
+  };
+  img.src = nm.nmData.dataURL;
+}
+
+function _drawHeatmapToScreen() {
+  if (!_hmCanvas) return;
+  const hmCv = document.getElementById('hm-cv');
+  const wrap = document.getElementById('cwrap');
+  const dpr = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  hmCv.width = W*dpr; hmCv.height = H*dpr;
+  const hctx = hmCv.getContext('2d');
+  hctx.scale(dpr, dpr);
+  hctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f5f5f3';
+  hctx.fillRect(0, 0, W, H);
+  const iw = _hmCanvas.width, ih = _hmCanvas.height;
+  const sc = Math.min(W/iw, H/ih);
+  const dw = iw*sc, dh = ih*sc, dx = (W-dw)/2, dy = (H-dh)/2;
+  hctx.imageSmoothingEnabled = true; hctx.imageSmoothingQuality = 'high';
+  hctx.drawImage(_hmCanvas, dx, dy, dw, dh);
+  hmCv.style.display = 'block';
+  canvas.style.display = 'none';
+}
+
+// ── 3D Plane Viewer ──────────────────────────────────────────────────────────
+function toggle3dPlane(el) {
+  const on = !el.classList.contains('on');
+  el.classList.toggle('on', on);
+  const nm = datasets.find(d => d.active && d.type === 'normalmap');
+  if (on && nm && nm.nmData.dataURL) {
+    document.getElementById('hm-cv').style.display = 'none';
+    canvas.style.display = 'none';
+    _3dLoadAndInit(nm.nmData.dataURL, nm.id);
+  } else {
+    _3dDestroy();
+    if (hmMode && _hmCanvas) { _drawHeatmapToScreen(); } else { canvas.style.display = 'block'; draw(); }
+  }
+}
+
+function _3dLoadAndInit(dataURL, nmId) {
+  if (typeof THREE !== 'undefined') { _3dInit(dataURL, nmId); return; }
+  const s1 = document.createElement('script');
+  s1.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
+  s1.onload = () => {
+    const s2 = document.createElement('script');
+    s2.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js';
+    s2.onload = () => _3dInit(dataURL, nmId);
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s1);
+}
+
+function _3dInit(dataURL, nmId) {
+  _3dDestroy();
+  const wrap = document.getElementById('plane-view-wrap');
+  wrap.style.display = 'block';
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+
+  _3dRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  _3dRenderer.setPixelRatio(window.devicePixelRatio || 1);
+  _3dRenderer.setSize(W, H);
+  _3dRenderer.setClearColor(0x000000, 0);
+  _3dRenderer.shadowMap.enabled = true;
+  wrap.insertBefore(_3dRenderer.domElement, wrap.firstChild);
+
+  _3dScene = new THREE.Scene();
+
+  const _nm3dDs = datasets.find(d => d.id === nmId);
+  const _plAspect = _nm3dDs ? _nm3dDs.nmData.width / _nm3dDs.nmData.height : 1;
+  const _fov = 30, _fovRad = _fov * Math.PI / 180;
+  const _camDist = Math.max(2 / (2 * Math.tan(_fovRad / 2)), (_plAspect * 2) / (2 * Math.tan(_fovRad / 2) * (W / H))) * 1.15;
+  _3dCamera = new THREE.PerspectiveCamera(_fov, W / H, 0.1, 1000);
+  _3dCamera.position.set(0, 0, _camDist);
+
+  _3dScene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 0.15));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.4);
+  dir.position.set(4, 0.4, 1);
+  _3dScene.add(dir);
+
+  new THREE.TextureLoader().load(dataURL, function(nmTex) {
+    nmTex.wrapS = nmTex.wrapT = THREE.RepeatWrapping;
+    const geo = new THREE.PlaneGeometry(2 * _plAspect, 2, Math.round(256 * Math.min(_plAspect, 2)), 256);
+    const mat = new THREE.MeshPhongMaterial({
+      color: 0x999999,
+      normalMap: nmTex,
+      normalScale: new THREE.Vector2(2, -2),
+      shininess: 40
+    });
+    _3dScene.add(new THREE.Mesh(geo, mat));
+    _3dCurrentNMId = nmId;
+
+    _3dControls = new THREE.OrbitControls(_3dCamera, _3dRenderer.domElement);
+    _3dControls.enableDamping = true;
+    _3dControls.dampingFactor = 0.08;
+
+    (function loop() {
+      _3dAnimId = requestAnimationFrame(loop);
+      _3dControls.update();
+      _3dRenderer.render(_3dScene, _3dCamera);
+    })();
+  });
+
+  window.addEventListener('resize', _3dResize);
+}
+
+function _3dResize() {
+  if (!_3dRenderer || !_3dCamera) return;
+  const wrap = document.getElementById('plane-view-wrap');
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  _3dCamera.aspect = W / H;
+  _3dCamera.updateProjectionMatrix();
+  _3dRenderer.setSize(W, H);
+}
+
+function _3dDestroy() {
+  window.removeEventListener('resize', _3dResize);
+  if (_3dAnimId) { cancelAnimationFrame(_3dAnimId); _3dAnimId = null; }
+  if (_3dRenderer) { _3dRenderer.dispose(); _3dRenderer.domElement.remove(); _3dRenderer = null; }
+  _3dScene = _3dCamera = _3dControls = null;
+  _3dCurrentNMId = null;
+  document.getElementById('plane-view-wrap').style.display = 'none';
+}
+</script>
+</body>
+</html>
